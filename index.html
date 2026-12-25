@@ -402,6 +402,48 @@ document.addEventListener("visibilitychange", () => {
     refreshData();
   }
 });
+  
+async function refreshRecentScans() {
+  const button = document.getElementById("refreshScansBtn");
+  const status = document.getElementById("scanStatus");
+  const recent = document.getElementById("recent");
+
+  button.disabled = true;
+  button.textContent = "REFRESHING...";
+  status.textContent = "Loading latest scans...";
+
+  try {
+    const { data, error } = await db.rpc("recent_scans");
+
+    if (error) throw error;
+
+    recent.innerHTML = data.length
+      ? data.map(row =>
+          `<div class="scanrow">
+            ${escapeHTML(row.result)} ·
+            ${escapeHTML(new Date(row.scanned_at).toLocaleString())}
+          </div>`
+        ).join("")
+      : "<small>No scans yet.</small>";
+
+    status.textContent = "Last refreshed: " +
+      new Date().toLocaleTimeString();
+
+  } catch (error) {
+    status.textContent = "Refresh failed: " + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "↻ REFRESH RECENT SCANS";
+  }
+}
+
+function clearRecentDisplay() {
+  document.getElementById("recent").innerHTML =
+    "<small>Display cleared. Press Refresh to reload scan history.</small>";
+  document.getElementById("scanStatus").textContent =
+    "Display cleared; database records are unchanged.";
+}
+
 </script>
 </body>
 </html>
