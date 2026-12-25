@@ -371,6 +371,18 @@ async function scanFrame(){
 db.auth.getSession().then(({data})=>{
   if(data.session) checkUser(data.session.user);
 });
+
+setInterval(() => {
+  if (currentUser && !document.hidden) {
+    refreshData();
+  }
+}, 5000);
+
+document.addEventListener("visibilitychange", () => {
+  if (currentUser && !document.hidden) {
+    refreshData();
+  }
+});
 </script>
 </body>
 </html>
