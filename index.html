@@ -1,100 +1,376 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Movie Ticket QR Scanner</title>
-<style>
-:root{color-scheme:dark;--bg:#0b1020;--panel:#151e32;--line:#30405e;--muted:#aab6cc;--green:#16a34a;--red:#dc2626}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f8fafc;font:15px system-ui,Arial,sans-serif}
-main{max-width:900px;margin:auto;padding:18px}.hero,.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
-.hero{background:linear-gradient(120deg,#252e49,#151e32)}.tag{color:#f87171;font-weight:800;letter-spacing:2px;font-size:12px}h1{font-size:clamp(25px,5vw,36px);margin:7px 0}h2{font-size:18px;margin:0 0 12px}.muted,.hint{color:var(--muted);font-size:13px;line-height:1.5}
-input[type=file],input[type=text]{display:block;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0d1526;color:white;margin:8px 0}
-button{border:0;border-radius:10px;padding:11px 15px;background:#e23e49;color:white;font-weight:750;font-size:14px;cursor:pointer}button.alt{background:#263550;border:1px solid #465777}button:disabled{opacity:.5}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-#video{display:none;width:100%;max-height:390px;object-fit:cover;border-radius:12px;background:#000}#cameraPlaceholder{padding:34px 12px;text-align:center;background:#0d1526;border-radius:12px;color:var(--muted)}
-#result{padding:15px;border-radius:12px;background:#0d1526;border:1px solid var(--line);margin-top:12px;min-height:52px;font-weight:800;overflow-wrap:anywhere}
-.good{background:#0d2b1c!important;border-color:#16834a!important;color:#86efac}.bad{background:#321317!important;border-color:#a52b38!important;color:#fecaca}.warn{background:#30250d!important;border-color:#8b681b!important;color:#fde68a}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#0d1526;padding:12px;border-radius:10px}.stat b{display:block;font-size:24px}.stat span{font-size:12px;color:var(--muted)}
-table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}th{color:var(--muted)}.scroll{max-height:260px;overflow:auto}.bar{height:6px;background:#293750;border-radius:9px;overflow:hidden;margin-top:10px}.bar>div{height:100%;width:0;background:#ef4444}
-@media(max-width:650px){main{padding:11px}.grid{grid-template-columns:1fr}.card,.hero{padding:14px}}
-</style>
-</head>
-<body><main>
-<section class="hero"><div class="tag">NOVA STREAMS • ENTRY CONTROL</div><h1>Movie Ticket QR Scanner</h1><p class="muted">Import your ticket PDF, then scan each guest's QR code. Each valid ticket can be admitted once on this device.</p></section>
-
-<section class="card">
-<h2>1. Import ticket PDF</h2>
-<input id="pdf" type="file" accept=".pdf,application/pdf">
-<div class="actions"><button id="import">Import PDF QR codes</button><button class="alt" id="clear">Clear tickets</button></div>
-<div class="bar"><div id="progress"></div></div><p class="muted" id="pdfStatus">Choose a PDF. The scanner checks each page for QR codes. PDF processing stays in this browser.</p>
-</section>
-
-<div class="grid">
-<section class="card">
-<h2>2. Scan at the entrance</h2>
-<div id="cameraPlaceholder">Camera preview appears here.</div><video id="video" playsinline muted></video>
-<div class="actions"><button id="start">Start camera</button><button class="alt" id="stop" disabled>Stop camera</button></div>
-<div id="result">Import the PDF to begin.</div>
-<p class="hint">If camera access is blocked, open this HTML page from a secure HTTPS website, or use the manual QR text field below.</p>
-<h2 style="margin-top:18px">Manual check</h2><input id="manual" type="text" placeholder="Paste or type QR code content"><button id="check">Verify ticket</button>
-</section>
-<section class="card">
-<h2>Entry summary</h2><div class="stats"><div class="stat"><b id="total">0</b><span>Imported</span></div><div class="stat"><b id="admitted">0</b><span>Admitted</span></div><div class="stat"><b id="remaining">0</b><span>Remaining</span></div></div>
-<div class="actions" style="margin-top:18px"><button class="alt" id="csv">Export scan log CSV</button><button class="alt" id="reset">Reset admitted status</button></div>
-<p class="hint">The ticket list and admitted status are saved in this browser on this device. They are not synchronized to other phones.</p>
-</section></div>
-
-<section class="card"><h2>Recent scans</h2><div class="scroll"><table><thead><tr><th>Time</th><th>QR content</th><th>Decision</th></tr></thead><tbody id="logs"><tr><td colspan="3" class="muted">No scans yet.</td></tr></tbody></table></div></section>
-<p class="hint">PDF import scans one QR code per page using browser QR detection where available, with a jsQR fallback. If a page contains several QR codes, split them so each code is on its own page for reliable import. Keep one entrance device active to avoid duplicate admissions across devices.</p>
-</main>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOVA STREAMS | Ticket Scanner</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080b13;color:#fff;font-family:Arial,sans-serif}
+header{text-align:center;padding:24px 12px;background:#111827;border-bottom:1px solid #30384a}
+header h1{color:#e5b85c;letter-spacing:4px;margin:0}
+header p{color:#9ca3af;margin:8px 0 0}
+main{max-width:650px;margin:auto;padding:16px}
+.card{background:#121a29;border:1px solid #293449;border-radius:16px;padding:18px;margin:14px 0}
+h2{font-size:18px;color:#e5b85c;margin-top:0}
+input,button{width:100%;padding:14px;margin:7px 0;border-radius:9px;border:1px solid #354158;font-size:15px}
+input{background:#080f1c;color:white}
+button{background:#d9a944;color:#111;font-weight:bold;border:0;cursor:pointer}
+button.secondary{background:#263449;color:white}
+button.danger{background:#9f303d;color:white}
+button:disabled{opacity:.5}
+.hidden{display:none!important}
+#video{width:100%;border-radius:12px;background:#000}
+#result{text-align:center;padding:22px;border-radius:12px;font-size:21px;font-weight:bold;margin-top:12px;background:#263449}
+.valid{background:#12683f!important}
+.invalid{background:#922f3b!important}
+.used{background:#98651c!important}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stat{background:#202c40;padding:14px 5px;border-radius:10px}
+.stat strong{display:block;font-size:24px;color:#e5b85c}
+small{color:#aab5c6}
+.scanrow{padding:10px;border-bottom:1px solid #293449;font-size:13px}
+label{display:block;margin-top:12px;color:#cbd5e1}
+</style>
+</head>
+<body>
+<header>
+<h1>NOVA STREAMS</h1>
+<p>MOVIE TICKET VERIFICATION SYSTEM</p>
+</header>
+
+<main>
+<section id="login" class="card">
+<h2>Staff Login</h2>
+<input id="email" type="email" placeholder="Staff email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">LOGIN</button>
+<p id="loginMsg"><small>Only registered event staff can access the scanner.</small></p>
+</section>
+
+<section id="dashboard" class="hidden">
+<div class="card">
+<h2>Welcome, <span id="userEmail"></span></h2>
+<button class="secondary" onclick="logout()">LOG OUT</button>
+</div>
+
+<div class="card">
+<h2>Live Admission Statistics</h2>
+<div class="stats">
+<div class="stat"><strong id="total">0</strong><small>Total tickets</small></div>
+<div class="stat"><strong id="used">0</strong><small>Admitted</small></div>
+<div class="stat"><strong id="remaining">0</strong><small>Remaining</small></div>
+</div>
+<button class="secondary" onclick="refreshData()">REFRESH</button>
+</div>
+
+<div id="adminPanel" class="card hidden">
+<h2>Admin Ticket Import</h2>
+<p><small>Upload the PDF containing your ticket QR codes. This version expects one QR code per PDF page.</small></p>
+<input id="pdfFile" type="file" accept="application/pdf">
+<button onclick="importPDF()">IMPORT TICKETS FROM PDF</button>
+<p id="importMsg"><small>Only the admin can import tickets.</small></p>
+</div>
+
+<div class="card">
+<h2>Ticket Scanner</h2>
+<video id="video" playsinline></video>
+<button id="startBtn" onclick="startScanner()">START CAMERA SCANNER</button>
+<button class="secondary" onclick="stopScanner()">STOP CAMERA</button>
+<p><small>Allow camera permission. Point the camera at the ticket QR code.</small></p>
+<div id="result">READY TO SCAN</div>
+</div>
+
+<div class="card">
+<h2>Manual Verification</h2>
+<input id="manualCode" placeholder="Paste ticket QR content">
+<button onclick="manualVerify()">VERIFY TICKET</button>
+</div>
+
+<div class="card">
+<h2>Recent Scans</h2>
+<div id="recent"><small>No scans loaded.</small></div>
+<button class="secondary" onclick="refreshData()">REFRESH SCANS</button>
+</div>
+</section>
+</main>
+
 <script>
-(()=>{
-const $=id=>document.getElementById(id), video=$("video"), placeholder=$("cameraPlaceholder");
-const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
-let tickets=new Map(),logs=[],stream=null,raf=0,running=false,lastPayload="",lastTime=0,detector=null;
-const STORE="movieTicketQrScanner_v2";
-if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-try{if("BarcodeDetector"in window)detector=new BarcodeDetector({formats:["qr_code"]})}catch(e){}
-function save(){try{localStorage.setItem(STORE,JSON.stringify({tickets:[...tickets].map(([k,v])=>[k,v.used]),logs:logs.slice(0,300)}))}catch(e){}}
-function load(){try{const d=JSON.parse(localStorage.getItem(STORE)||"{}");tickets=new Map((d.tickets||[]).map(([k,used])=>[k,{used:!!used}]));logs=d.logs||[]}catch(e){}}
-function stats(){let used=[...tickets.values()].filter(x=>x.used).length;$("total").textContent=tickets.size;$("admitted").textContent=used;$("remaining").textContent=tickets.size-used}
-function result(msg,type=""){const el=$("result");el.className=type;el.textContent=msg}
-function renderLogs(){let body=$("logs");body.textContent="";if(!logs.length){let tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=3;td.textContent="No scans yet.";td.className="muted";tr.append(td);body.append(tr);return}
-logs.slice(0,80).forEach(x=>{let tr=document.createElement("tr");[x.time,x.payload,x.decision].forEach(v=>{let td=document.createElement("td");td.textContent=v;tr.append(td)});body.append(tr)})}
-function record(payload,decision){logs.unshift({time:new Date().toLocaleString(),payload,decision});save();renderLogs()}
-function verify(raw){const payload=String(raw||"").trim();if(!payload){result("No QR content received.","bad");return}
-if(!tickets.size){result("Import your PDF first. No ticket list is loaded.","warn");record(payload,"NOT CHECKED — no PDF imported");return}
-const t=tickets.get(payload);
-if(!t){result("INVALID TICKET — QR code not found in imported PDF.","bad");record(payload,"INVALID");return}
-if(t.used){result("DUPLICATE — this ticket has already been admitted.","bad");record(payload,"ALREADY USED");return}
-t.used=true;stats();save();result("VALID TICKET — ENTRY ALLOWED ✓","good");record(payload,"VALID — ADMITTED")}
-async function readQR(source){if(detector){try{const codes=await detector.detect(source);if(codes.length)return codes[0].rawValue}catch(e){}}
-if(source===canvas||source instanceof HTMLCanvasElement){const c=source.getContext("2d",{willReadFrequently:true}),im=c.getImageData(0,0,source.width,source.height),q=window.jsQR?.(im.data,im.width,im.height,{inversionAttempts:"attemptBoth"});return q?.data||null}
-return null}
-$("import").onclick=async()=>{
-const file=$("pdf").files[0];if(!file){$("pdfStatus").textContent="Select your PDF first.";return}
-if(!window.pdfjsLib||!window.jsQR){$("pdfStatus").textContent="QR/PDF libraries did not load. Check internet and reload.";return}
-$("import").disabled=true;let added=0,missed=0;
-try{const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
-for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),vp=page.getViewport({scale:2});canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);await page.render({canvasContext:ctx,viewport:vp}).promise;
-const payload=await readQR(canvas);if(payload){if(!tickets.has(payload)){tickets.set(payload,{used:false});added++}}else missed++;
-$("progress").style.width=Math.round(p/pdf.numPages*100)+"%";$("pdfStatus").textContent=`Page ${p}/${pdf.numPages}: ${added} new QR code(s), ${missed} page(s) without a readable code.`}
-stats();save();$("pdfStatus").textContent+=` Import complete. ${tickets.size} unique tickets loaded.`;result(`Ready: ${tickets.size} unique ticket(s) loaded.`,"good");
-}catch(e){$("pdfStatus").textContent="PDF import failed: "+e.message}
-finally{$("import").disabled=false}
-};
-$("clear").onclick=()=>{if(!confirm("Clear all imported tickets and admitted status?"))return;tickets.clear();stats();save();$("pdfStatus").textContent="Ticket list cleared.";result("Import a PDF to start again.");};
-$("check").onclick=()=>{let v=$("manual").value;$("manual").value="";verify(v)};$("manual").addEventListener("keydown",e=>{if(e.key==="Enter")$("check").click()});
-async function frame(){if(!running)return;if(video.readyState>=2&&video.videoWidth){if(detector){try{const codes=await detector.detect(video);if(codes.length){const v=codes[0].rawValue,n=Date.now();if(v!==lastPayload||n-lastTime>2200){lastPayload=v;lastTime=n;verify(v)}}}catch(e){}}else{canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.drawImage(video,0,0,canvas.width,canvas.height);const im=ctx.getImageData(0,0,canvas.width,canvas.height),q=jsQR(im.data,im.width,im.height);if(q){const n=Date.now();if(q.data!==lastPayload||n-lastTime>2200){lastPayload=q.data;lastTime=n;verify(q.data)}}}}
-raf=requestAnimationFrame(frame)}
-$("start").onclick=async()=>{try{if(!navigator.mediaDevices?.getUserMedia)throw Error("Camera needs HTTPS or localhost in a supported browser.");stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});video.srcObject=stream;await video.play();video.style.display="block";placeholder.style.display="none";running=true;$("start").disabled=true;$("stop").disabled=false;frame()}catch(e){result("Cannot start camera: "+e.message+" Open this page via HTTPS and allow camera permission.","bad")}};
-function stop(){running=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.pause();video.srcObject=null;video.style.display="none";placeholder.style.display="block";$("start").disabled=false;$("stop").disabled=true}
-$("stop").onclick=stop;window.addEventListener("pagehide",stop);
-$("reset").onclick=()=>{if(!confirm("Reset all imported tickets to not admitted?"))return;tickets.forEach(t=>t.used=false);stats();save();result("Admitted status reset for every imported ticket.","warn")};
-$("csv").onclick=()=>{const rows=[["Time","QR content","Decision"],...logs.map(x=>[x.time,x.payload,x.decision])],csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\r\n"),url=URL.createObjectURL(new Blob([csv],{type:"text/csv"})),a=document.createElement("a");a.href=url;a.download="movie-entry-log.csv";a.click();URL.revokeObjectURL(url)};
-load();stats();renderLogs();if(tickets.size)result(`${tickets.size} saved ticket(s) restored. Ready to scan.`,"good");
-})();
-</script></body></html>
+const SUPABASE_URL = "https://fevmctmvizcnzxbiksec.supabase.co";
+const SUPABASE_KEY = "sb_publishable_L876L6tw8uxiaTl5ZNHZnA_IZgdxgx9";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+let currentUser = null;
+let role = null;
+let stream = null;
+let scanning = false;
+let busy = false;
+let lastCode = "";
+let lastTime = 0;
+let audioContext = null;
+
+const $ = id => document.getElementById(id);
+
+async function login(){
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  $("loginMsg").textContent = "Signing in...";
+  const {data,error} = await db.auth.signInWithPassword({email,password});
+  if(error){$("loginMsg").textContent = error.message;return;}
+  await checkUser(data.user);
+}
+
+async function checkUser(user){
+  currentUser = user;
+  const {data,error} = await db.from("staff_profiles")
+    .select("role").eq("user_id",user.id).maybeSingle();
+
+  if(error || !data){
+    await db.auth.signOut();
+    $("loginMsg").textContent =
+      "Staff profile not found. Ask the event admin to register your account.";
+    return;
+  }
+
+  role = data.role;
+  $("login").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+  $("userEmail").textContent = user.email;
+  $("adminPanel").classList.toggle("hidden",role !== "admin");
+  await refreshData();
+}
+
+async function logout(){
+  stopScanner();
+  await db.auth.signOut();
+  location.reload();
+}
+
+async function hashCode(value){
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256",bytes);
+  return Array.from(new Uint8Array(digest))
+    .map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+function sound(type){
+  try{
+    audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+    if(audioContext.state === "suspended") audioContext.resume();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    const frequencies = {valid:880,used:440,invalid:220};
+    oscillator.frequency.value = frequencies[type] || 300;
+    oscillator.type = "sine";
+    gain.gain.setValueAtTime(.15,audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+.35);
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime+.35);
+  }catch(e){}
+}
+
+function showResult(type,title,detail){
+  const box = $("result");
+  box.className = type;
+  box.innerHTML = title + "<br><small>" + detail + "</small>";
+  sound(type);
+}
+
+async function verifyTicket(raw){
+  if(!raw || busy) return;
+  busy = true;
+  stopDuplicateFrame();
+  $("result").className = "";
+  $("result").textContent = "CHECKING TICKET...";
+  await new Promise(resolve=>setTimeout(resolve,1000));
+
+  try{
+    const hash = await hashCode(raw.trim());
+    const {data,error} = await db.rpc("verify_ticket",{p_hash:hash});
+    if(error) throw error;
+
+    let response = data;
+    if(Array.isArray(response)) response = response[0];
+    if(typeof response === "string"){
+      try{response=JSON.parse(response)}catch(e){}
+    }
+
+    let status = typeof response === "string"
+      ? response
+      : response?.result || response?.status || response?.verify_ticket;
+
+    if(status === "valid"){
+      showResult("valid","✓ VALID TICKET","Entry approved");
+    }else if(status === "already_used"){
+      showResult("used","⚠ ALREADY REGISTERED","This ticket has already been scanned");
+    }else if(status === "invalid"){
+      showResult("invalid","✕ INVALID TICKET","Ticket not found");
+    }else{
+      throw new Error("Unexpected verification response");
+    }
+    await refreshData();
+  }catch(error){
+    showResult("invalid","ERROR",error.message || "Verification failed");
+  }finally{
+    busy = false;
+  }
+}
+
+function stopDuplicateFrame(){
+  lastTime = Date.now();
+}
+
+async function manualVerify(){
+  const value = $("manualCode").value.trim();
+  if(!value){alert("Enter ticket QR content");return;}
+  await verifyTicket(value);
+  $("manualCode").value = "";
+}
+
+async function refreshData(){
+  if(!currentUser) return;
+  const {data,error} = await db.rpc("event_stats");
+  if(!error && data){
+    let stats = Array.isArray(data) ? data[0] : data;
+    if(typeof stats === "string"){
+      try{stats=JSON.parse(stats)}catch(e){}
+    }
+    const total = Number(stats?.total_tickets ?? stats?.total ?? 0);
+    const used = Number(stats?.used_tickets ?? stats?.used ?? stats?.admitted ?? 0);
+    $("total").textContent = total;
+    $("used").textContent = used;
+    $("remaining").textContent = Math.max(0,total-used);
+  }
+
+  const {data:rows,error:scanError} = await db.rpc("recent_scans");
+  if(!scanError && rows){
+    $("recent").innerHTML = rows.length
+      ? rows.map(row=>`<div class="scanrow">${escapeHTML(row.result)} · ${escapeHTML(new Date(row.scanned_at).toLocaleString())}</div>`).join("")
+      : "<small>No scans yet.</small>";
+  }
+}
+
+function escapeHTML(value){
+  return String(value ?? "").replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+async function importPDF(){
+  if(role !== "admin") return;
+  const file = $("pdfFile").files[0];
+  if(!file){$("importMsg").textContent="Choose a PDF first.";return;}
+
+  $("importMsg").textContent="Reading PDF...";
+  try{
+    const buffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data:buffer}).promise;
+    const hashes = [];
+
+    for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+      $("importMsg").textContent=`Reading page ${pageNo} of ${pdf.numPages}...`;
+      const page = await pdf.getPage(pageNo);
+      const viewport = page.getViewport({scale:2});
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const context = canvas.getContext("2d");
+      await page.render({canvasContext:context,viewport}).promise;
+      const image = context.getImageData(0,0,canvas.width,canvas.height);
+      const code = jsQR(image.data,image.width,image.height);
+      if(code && code.data){
+        hashes.push(await hashCode(code.data.trim()));
+      }
+    }
+
+    if(!hashes.length) throw new Error("No QR codes found. Check your PDF.");
+
+    const {data,error} = await db.rpc("import_ticket_hashes",{p_hashes:hashes});
+    if(error) throw error;
+
+    $("importMsg").textContent =
+      `Import completed. Found ${hashes.length} QR codes. ${JSON.stringify(data || "")}`;
+    await refreshData();
+  }catch(error){
+    $("importMsg").textContent="Import failed: "+error.message;
+  }
+}
+
+async function startScanner(){
+  if(scanning) return;
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:"environment"}},audio:false
+    });
+    $("video").srcObject = stream;
+    await $("video").play();
+    scanning = true;
+    scanFrame();
+    $("startBtn").textContent="SCANNER RUNNING";
+  }catch(error){
+    alert("Camera error: "+error.message+". Allow camera permission and use HTTPS.");
+  }
+}
+
+function stopScanner(){
+  scanning = false;
+  if(stream){
+    stream.getTracks().forEach(track=>track.stop());
+    stream = null;
+  }
+  $("video").srcObject = null;
+  $("startBtn").textContent="START CAMERA SCANNER";
+}
+
+async function scanFrame(){
+  if(!scanning) return;
+  const video = $("video");
+  if(video.readyState >= 2 && !busy){
+    let value = null;
+
+    if("BarcodeDetector" in window){
+      try{
+        const detector = new BarcodeDetector({formats:["qr_code"]});
+        const codes = await detector.detect(video);
+        if(codes.length) value = codes[0].rawValue;
+      }catch(e){}
+    }
+
+    if(!value){
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext("2d");
+      context.drawImage(video,0,0,canvas.width,canvas.height);
+      const image = context.getImageData(0,0,canvas.width,canvas.height);
+      const code = jsQR(image.data,image.width,image.height);
+      if(code) value = code.data;
+    }
+
+    if(value){
+      const now = Date.now();
+      if(value !== lastCode || now-lastTime > 3000){
+        lastCode = value;
+        lastTime = now;
+        await verifyTicket(value);
+      }
+    }
+  }
+  if(scanning) requestAnimationFrame(scanFrame);
+}
+
+db.auth.getSession().then(({data})=>{
+  if(data.session) checkUser(data.session.user);
+});
+</script>
+</body>
+</html>
