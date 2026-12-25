@@ -92,7 +92,26 @@ label{display:block;margin-top:12px;color:#cbd5e1}
 </div>
 
 <div class="card">
-<h2>Recent Scans</h2>
+
+<div class="card">
+  <h2>Recent Scans</h2>
+
+  <button class="secondary" id="refreshScansBtn"
+          onclick="refreshRecentScans()">
+    ↻ REFRESH RECENT SCANS
+  </button>
+
+  <button class="secondary"
+          onclick="clearRecentDisplay()">
+    CLEAR DISPLAY
+  </button>
+
+  <p id="scanStatus"><small>Ready</small></p>
+  <div id="recent">
+    <small>No scans loaded.</small>
+  </div>
+</div>
+  
 <div id="recent"><small>No scans loaded.</small></div>
 <button class="secondary" onclick="refreshData()">REFRESH SCANS</button>
 </div>
